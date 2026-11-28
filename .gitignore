@@ -1,0 +1,15 @@
+# firmware build outputs
+firmware/artoo/build/
+firmware/artoo/build-crsf/
+firmware/artoo/*.elf
+firmware/artoo/*.bin
+firmware/artoo/*.hex
+# wfb-ng cross build
+Drone/stock-imx6/build/
+Drone/stock-imx6/out/
+# never commit link keys
+*.key
+# python
+__pycache__/
+*.pyc
+.pytest_cache/

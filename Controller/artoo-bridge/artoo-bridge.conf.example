@@ -1,0 +1,77 @@
+# artoo-bridge configuration  ->  /etc/artoo-bridge.conf
+# Comments start with ';' or '#'. Endpoint syntax: see artoo_bridge/endpoints.py
+#   udp-server:ADDR:PORT  udp-client:HOST:PORT  tcp-server:ADDR:PORT
+#   tcp-client:HOST:PORT  serial:DEVICE:BAUD
+
+[stm32]
+; SBC UART wired to the artoo STM32 USART1 (PA9 TX / PA10 RX), 3.3 V logic.
+; Radxa Zero 3W: /dev/ttyS3 or similar, Raspberry Pi: /dev/ttyAMA0 / serial0
+device = /dev/ttyS2
+baud = 115200
+units = metric              ; metric | imperial (artoo telemetry screen)
+shot_text = RubyFPV         ; shown top-left on the artoo LCD
+shutdown_cmd = systemctl poweroff   ; run when the power button is held; empty = ignore
+
+[rc]
+; where the sticks go. Any combination:
+;   mavlink       RC_CHANNELS_OVERRIDE over the vehicle MAVLink link
+;   sololink_udp  stock SoloLink 26-byte RC packets -> pixrc on a stock Solo iMX6
+;   crsf          CRSF to an ELRS/Crossfire TX module on an SBC UART
+;   uinput        virtual joystick (RubyFPV controller reads it as a gamepad)
+;   udp16         16 x uint16 datagram, for your own scripts
+backends = mavlink
+; output order, 1-based source channels (default is the artoo layout:
+; 1 thr, 2 roll, 3 pitch, 4 yaw, 5 ch5, 6 tilt, 7 pause-toggle, 8 tilt rate,
+; 9 A, 10 B, 11 Pause, 12 Preset1, 13 Preset2, 14 Camera, 15 Fly, 16 RTL)
+; ELRS / ArduPilot default AETR would be: 2,3,1,4,5,6,7,8,9,10,11,12,13,14,15,16
+; 0 = send 0 = 'release to the real RC receiver' (MAVLink). Gimbal-only operator
+; while the pilot flies on ELRS:  order = 0,0,0,0,0,6,0,8
+order = 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16
+mavlink_channels = 16       ; 8 if the link/autopilot only speaks MAVLink 1
+sololink_udp = 127.0.0.1:5005
+crsf_device = /dev/ttyS4
+crsf_baud = 400000
+uinput_name = 3DR Solo Controller
+udp16 = 127.0.0.1:5100
+
+[mavlink]
+; the vehicle side of the link. Examples:
+;   wfb-ng / OpenIPC GS: [gs_mavlink] peer = 'connect://127.0.0.1:14560'
+;                        -> vehicle = udp-server:127.0.0.1:14560
+;   RubyFPV controller telemetry forwarded to a local UDP port or a UART
+vehicle = udp-server:127.0.0.1:14560
+; ground control stations. QGroundControl auto-connects to UDP 14550;
+; Mission Planner: UDP 14550 or TCP 5760; USB gadget serial for a phone/PC cable.
+gcs = udp-server:0.0.0.0:14550, tcp-server:0.0.0.0:5760
+;     udp-client:192.168.4.255:14550     ; broadcast to everything on the hotspot
+;     serial:/dev/ttyGS0:115200          ; USB OTG gadget (g_serial)
+sysid = 255                 ; must match ArduPilot SYSID_MYGCS for RC overrides
+target_sysid = 1
+target_compid = 1
+version = 2
+heartbeat = true            ; 1 Hz GCS heartbeat to the vehicle
+request_streams_hz = 4      ; ask for telemetry when no GCS has (0 = never)
+; rssi_cmd = /usr/local/bin/link-rssi   ; prints dBm, drives the artoo signal bars
+
+[video]
+; RTP H.264 from the link (wfb-ng/OpenIPC [gs_video] peer = 'connect://127.0.0.1:5600').
+; Each datagram is copied to 'forward' and to every connected GCS on gcs_port,
+; so QGroundControl ("UDP h.264 video stream", port 5600) shows the camera.
+; Leave listen empty if RubyFPV (or something else) already handles video.
+listen = 127.0.0.1:5600
+forward = 127.0.0.1:5601    ; local HDMI player, e.g. gst-launch / PixelPilot
+to_gcs = true
+gcs_port = 5600
+
+[buttons]
+; <button>.<event> = action
+; buttons: power fly rtl pause a b preset1 preset2 camera
+; events:  press release click_release short_hold hold long_hold double_click
+;          hold_release long_hold_release
+; actions: mode:N            ArduPilot flight mode number (SET_MODE)
+;          cmd:ID:p1,...,p7  COMMAND_LONG (e.g. 203 = DO_DIGICAM_CONTROL)
+;          exec:/path args   run a program
+; Fly / RTL / Pause are already handled by the artoo firmware itself.
+; a.click_release = mode:5
+; b.click_release = cmd:203:0,0,0,0,1,0,0
+; camera.click_release = exec:/usr/local/bin/toggle-record

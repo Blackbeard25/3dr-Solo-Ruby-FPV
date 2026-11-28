@@ -1,0 +1,21 @@
+Changes to /etc/inittab on the Solo (stock 3DR / OpenSolo image).
+
+Original runlevel-4 ("paired") services (meta-3dr .../imx6solo-3dr-1080p/inittab):
+
+  PAIR:345:respawn:pair_solo.py                    -> DISABLE (drives SoloLink WiFi + runlevels)
+  DSYN:4:respawn:dataFlashMAVLink-to-artoo.py      -> DISABLE (needs telem_forwarder)
+  DFL:4:respawn:dataflash_logger                   -> DISABLE (needs telem_forwarder)
+  RCRX:4:respawn:pixrc                             -> KEEP    (RC -> DSM -> Pixhawk, failsafe)
+  VID:4:respawn:vidlaunch                          -> KEEP    (HDMI -> H.264 RTP)
+  MAV:4:respawn:telem_forwarder                    -> DISABLE (replaced by serial_udp)
+  API:4:respawn:run_shotmanager.sh                 -> DISABLE (Solo app smart shots)
+  RSSI:4:respawn:rssi_send                         -> DISABLE
+
+Steps (keep a copy: cp /etc/inittab /etc/inittab.sololink):
+
+  sed -i -e 's/^\(PAIR\|DSYN\|DFL\|MAV\|API\|RSSI\):/#&/' /etc/inittab
+  sed -i -e 's/^id:3:initdefault:/id:4:initdefault:/' /etc/inittab
+  echo 'WFB:4:respawn:/usr/local/bin/solo-wfb-air.sh run' >> /etc/inittab
+  init q && telinit 4
+
+Revert: cp /etc/inittab.sololink /etc/inittab && reboot

@@ -1,0 +1,18 @@
+[Unit]
+Description=3DR Solo controller (artoo) bridge
+After=network.target
+# start after the video link so the RC/MAVLink sockets exist (adjust to taste)
+After=wifibroadcast@gs.service ruby.service
+
+[Service]
+ExecStart=/usr/bin/python3 -m artoo_bridge -c /etc/artoo-bridge.conf
+WorkingDirectory=/opt/artoo-bridge
+Restart=always
+RestartSec=1
+# RC must not be starved by video decoding
+Nice=-10
+CPUSchedulingPolicy=fifo
+CPUSchedulingPriority=20
+
+[Install]
+WantedBy=multi-user.target

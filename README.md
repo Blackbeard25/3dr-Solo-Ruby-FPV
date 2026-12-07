@@ -16,6 +16,7 @@ This is a log of my adventure converting the SOLO link used in the 3dr solo dron
 | [`firmware/artoo`](firmware/artoo) | Controller STM32 firmware: OpenSolo artoo + 16-channel RC report, optional direct CRSF/ELRS output, SLIP bug fix, modern GCC build |
 | [`Controller/artoo-bridge`](Controller/artoo-bridge) | Linux daemon on the controller SBC: STM32 ⇄ RC backends, MAVLink router for QGC/Mission Planner, video fan-out |
 | [`Controller/wfb-ng`](Controller/wfb-ng) | wfb-ng ground config for path A |
+| [`Controller/stock-imx6`](Controller/stock-imx6) | **All-stock-hardware build:** wfb-ng ground station on the controller's own iMX6 (`artoo_link`: sticks, MAVLink router, HDMI + RTSP video) |
 | [`Drone/stock-imx6`](Drone/stock-imx6) | Static wfb-ng build + air script for the stock Solo iMX6 (ath9k) |
 
 ### Status

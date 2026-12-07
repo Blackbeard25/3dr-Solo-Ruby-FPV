@@ -6,6 +6,9 @@ firmware from [`../firmware/artoo`](../firmware/artoo). Its iMX6 is replaced by 
 
 * [`artoo-bridge/`](artoo-bridge): the daemon that connects the STM32 to the video link and to
   ground station apps.
+* [`stock-imx6/`](stock-imx6): keep the controller's own iMX6 and radio and run wfb-ng on it
+  (no SBC, no soldering). `artoo_link` handles the sticks, MAVLink for QGC/MP and the LCD, and video
+  to HDMI and RTSP.
 * [`wfb-ng/wifibroadcast.cfg`](wfb-ng/wifibroadcast.cfg): wfb-ng ground config for a Solo that
   keeps its stock iMX6 (path A).
 * Wiring and flashing: [`../docs/04-hardware-and-flashing.md`](../docs/04-hardware-and-flashing.md).

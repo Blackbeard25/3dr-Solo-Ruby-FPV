@@ -1,6 +1,6 @@
 #!/bin/bash
 # Cross-build fully static wfb-ng binaries (wfb_tx, wfb_rx, wfb_keygen) plus
-# serial_udp for the 3DR Solo / artoo iMX6 (ARMv7-A, hard float).
+# serial_udp + artoo_link (controller) for the 3DR Solo / artoo iMX6 (ARMv7-A, hard float).
 #
 # Static linking side-steps the old 3DR Yocto userland entirely; the only
 # runtime requirement is the Solo's own kernel (3.10 + compat-wireless ath9k).
@@ -65,6 +65,7 @@ $HOST-g++ -static -o "$OUT/wfb_tx" tx.o zfex.o wifibroadcast.o $LIBS
 $HOST-g++ -static -o "$OUT/wfb_rx" rx.o radiotap.o zfex.o wifibroadcast.o $LIBS -L$SYSROOT/lib -lpcap
 $HOST-gcc -static -o "$OUT/wfb_keygen" keygen.o $LIBS
 $HOST-gcc $CFLAGS_ARCH -static -Wall -O2 "$HERE/serial_udp.c" -o "$OUT/serial_udp"
-$HOST-strip "$OUT"/wfb_tx "$OUT"/wfb_rx "$OUT"/wfb_keygen "$OUT"/serial_udp
+$HOST-gcc $CFLAGS_ARCH -static -Wall -O2 "$HERE/../../Controller/stock-imx6/artoo_link.c" -o "$OUT/artoo_link"
+$HOST-strip "$OUT"/wfb_tx "$OUT"/wfb_rx "$OUT"/wfb_keygen "$OUT"/serial_udp "$OUT"/artoo_link
 echo "wfb-ng $VERSION ($COMMIT)" > "$OUT/VERSION"
 file "$OUT"/*

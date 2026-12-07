@@ -38,7 +38,7 @@ They differ in where they run and how much they bring with them.
    └─────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Replacing the controller's iMX6 with an SBC is recommended for every option. The Python 3
+Replacing the controller's iMX6 with an SBC is recommended for paths B and C (path A can keep it, see below). The Python 3
 bridge, modern GStreamer and wfb-ng services don't run on the 2016 Yocto image, and a USB
 injection card needs a USB host. The STM32 stays, with the firmware from this repo, so the
 sticks, buttons, screen, battery management and power button all keep working.
@@ -49,7 +49,12 @@ sticks, buttons, screen, battery management and power button all keep working.
   ARMv7 wfb-ng build, a `serial_udp` forwarder and `solo-wfb-air.sh`. It keeps `vidlaunch`
   (HDMI → H.264) and `pixrc` (RC → DSM → Pixhawk, with its 0.4 s failsafe). It replaces the WiFi
   client and `telem_forwarder`.
-* **Controller:** SBC + RTL8812AU on **2.4 GHz** (the Solo's RF front end and antennas are
+* **Controller, option A0 (all stock hardware):** the controller's own iMX6 and ath9k run
+  [`Controller/stock-imx6`](../Controller/stock-imx6): static `wfb_tx`/`wfb_rx`, plus `artoo_link`
+  (C, replaces `stm32`/`telem_ctrl`/`app_server`). wfb-ng uses a monitor interface beside the tablet
+  AP. Video goes to the controller HDMI port through the stock `app_streamer`/`hdmiout`, to RTSP
+  `rtsp://10.1.1.1:8554/solo`, and to UDP 5600. MAVLink is on UDP 14550 / TCP 5760. No soldering.
+* **Controller, option A1:** SBC + RTL8812AU on **2.4 GHz** (the Solo's RF front end and antennas are
   2.4 GHz), wfb-ng GS with [`Controller/wfb-ng/wifibroadcast.cfg`](../Controller/wfb-ng/wifibroadcast.cfg),
   and artoo-bridge with `rc backends = sololink_udp`.
 * **Data flow:** `vidlaunch → 10.1.1.1:5550 (lo alias) → wfb_tx 0x00 ⇒ wfb_rx → 127.0.0.1:5600 → bridge fan-out → HDMI player + QGC`.

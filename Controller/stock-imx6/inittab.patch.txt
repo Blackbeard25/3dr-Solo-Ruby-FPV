@@ -1,0 +1,39 @@
+Changes to /etc/inittab on the Solo CONTROLLER (stock 3DR / OpenSolo image).
+Verified against a real controller image (/etc/inittab, /etc/init.d, /etc/sololink.orig).
+The filesystem works like the drone's: read-only squashfs plus an RWFS overlay, so edits
+persist and a firmware update / factory reset undoes them (see Drone/stock-imx6/inittab.patch.txt).
+
+Stock entries:
+
+  id:3:initdefault:                         -> CHANGE to 4 (pair_server.py used to switch 3 -> 4)
+  BLNK:2345:once:echo heartbeat > ...led    -> keep
+  SPSC:3:once:zcat /3dr.fb.gz > /dev/fb0    -> (runlevel 3 only; not reached any more)
+  SRVY:3:once:survey_log                    -> (runlevel 3 only; not reached any more)
+  TOP:345:respawn:proc_top ...              -> keep
+  RCTX:345:respawn:stm32                    -> DISABLE (artoo_link owns /dev/ttymxc1 now)
+  PAIR:345:respawn:pair_server.py           -> DISABLE (SoloLink pairing / runlevel switching)
+  APP:4:respawn:app_server.py               -> DISABLE (Solo app registration)
+  TEMP:345:respawn:log_temp                 -> keep
+  WIFI:4:respawn:logRCUp.sh                 -> DISABLE
+  STRM:4:respawn:app_streamer               -> KEEP    (UDP 5550 -> hdmiout; artoo_link feeds it)
+  HDMI:4:respawn:hdmiout                    -> KEEP    (controller HDMI port)
+  TLM:4:respawn:telem_ctrl                  -> DISABLE (replaced by artoo_link's MAVLink router)
+  TLG:4:respawn:tlog                        -> DISABLE (needs telem_ctrl)
+  mxc, gpu                                  -> keep
+
+Networking stays stock: sololink.conf has ApEnable=True / StationEnable=False, so
+init.d/netinit creates wlan0-ap on phy0 with iw, init.d/hostapd starts hostapd with
+/etc/hostapd.conf, and init.d/dnsmasq serves DHCP to the tablet. configinit restores
+hostapd.conf at boot unless hostapd.conf.md5 matches; solo-wfb-gs.sh rewrites the .md5
+when it pins the channel.
+
+Steps (keep a copy: cp /etc/inittab /etc/inittab.sololink):
+
+  sed -i -e 's/^\(RCTX\|PAIR\|APP\|WIFI\|TLM\|TLG\):/#&/' /etc/inittab
+  sed -i -e 's/^id:3:initdefault:/id:4:initdefault:/' /etc/inittab
+  echo 'WFB:4:respawn:/usr/local/bin/solo-wfb-gs.sh run' >> /etc/inittab
+  init q && telinit 4
+
+Revert: cp /etc/inittab.sololink /etc/inittab
+        cp /etc/hostapd.conf.sololink /etc/hostapd.conf && md5sum $(realpath /etc/hostapd.conf) > /etc/hostapd.conf.md5
+        reboot

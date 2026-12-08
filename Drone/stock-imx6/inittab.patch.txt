@@ -1,15 +1,36 @@
-Changes to /etc/inittab on the Solo (stock 3DR / OpenSolo image).
+Changes to /etc/inittab on the Solo DRONE (stock 3DR / OpenSolo image).
+Verified against a real Solo's LATEST squashfs (/etc/inittab and /etc/init.d).
 
-Original runlevel-4 ("paired") services (meta-3dr .../imx6solo-3dr-1080p/inittab):
+How the Solo's filesystem works (matters for installing):
+  * / is a read-only squashfs (SD partition LATEST; GOLDEN is the factory copy).
+  * Changes go to an overlay on the RWFS partition, so editing /etc/inittab or copying
+    to /usr/local/bin on the live drone just works, and leaves the squashfs untouched.
+  * A firmware update or factory reset brings back the stock inittab (undoing this).
+  * /etc/init.d/configinit checks sololink.conf, hostapd.conf and wpa_supplicant.conf
+    against their .md5 files at boot and restores defaults on mismatch. Nothing here
+    edits them. If you ever do, run: md5sum $(realpath /etc/X.conf) > /etc/X.conf.md5
 
-  PAIR:345:respawn:pair_solo.py                    -> DISABLE (drives SoloLink WiFi + runlevels)
+Stock entries:
+
+  id:3:initdefault:                                -> CHANGE to 4 (pair_solo.py used to switch 3 -> 4)
+  TOP:345:respawn:proc_top /log/3dr-top.log        -> keep
+  PAIR:345:respawn:pair_solo.py                    -> DISABLE (SoloLink WiFi pairing + runlevel switching)
+  TEMP:345:respawn:log_temp                        -> keep
   DSYN:4:respawn:dataFlashMAVLink-to-artoo.py      -> DISABLE (needs telem_forwarder)
   DFL:4:respawn:dataflash_logger                   -> DISABLE (needs telem_forwarder)
-  RCRX:4:respawn:pixrc                             -> KEEP    (RC -> DSM -> Pixhawk, failsafe)
-  VID:4:respawn:vidlaunch                          -> KEEP    (HDMI -> H.264 RTP)
+  RCRX:4:respawn:pixrc                             -> KEEP    (RC -> DSM -> Pixhawk, 0.4 s failsafe)
+  VID:4:respawn:vidlaunch                          -> KEEP    (HDMI -> H.264 RTP to 10.1.1.1:5550)
   MAV:4:respawn:telem_forwarder                    -> DISABLE (replaced by serial_udp)
   API:4:respawn:run_shotmanager.sh                 -> DISABLE (Solo app smart shots)
-  RSSI:4:respawn:rssi_send                         -> DISABLE
+  RSSI:4:respawn:rssi_send                         -> DISABLE (WiFi station RSSI)
+  LOCK:345:once:unlock                             -> keep
+  CLK:2345:respawn:clock_sync                      -> keep    (harmless without the controller link)
+  2:2345:respawn:/sbin/getty 115200 ttyGS0 vt100   -> keep    (USB serial console: your way in once WiFi is gone)
+  BNK1/BNK2, mxc, gpu                              -> keep
+  SWU:345:respawn:...solo_web_app.py               -> keep    (only reachable over USB/Ethernet now)
+
+At boot, init.d/networking still runs 'ifup wlan0' (wpa_supplicant) because
+StationEnable=True. solo-wfb-air.sh takes wlan0 down again before switching it to monitor.
 
 Steps (keep a copy: cp /etc/inittab /etc/inittab.sololink):
 
@@ -19,3 +40,4 @@ Steps (keep a copy: cp /etc/inittab /etc/inittab.sololink):
   init q && telinit 4
 
 Revert: cp /etc/inittab.sololink /etc/inittab && reboot
+  (or delete /etc/inittab from the RWFS partition with the SD card in a PC)

@@ -34,7 +34,9 @@ P_RC_UP=149    # 0x95 gs->drone (SoloLink RC packets for pixrc)
 TXOPTS="-K $KEY -B 20 -G long -S 0 -L 0 -M $MCS -Q"
 
 radio_up() {
-    # stop anything that manages wlan0 the SoloLink way
+    # stop anything that manages wlan0 the SoloLink way (init.d/networking runs
+    # 'ifup wlan0' -> wpa_supplicant + udhcpc at boot because StationEnable=True)
+    ifdown "$WLAN" 2>/dev/null
     killall -q wpa_supplicant udhcpc hostapd 2>/dev/null
     ip link set "$WLAN" down
     iw dev "$WLAN" set monitor otherbss || iw dev "$WLAN" set type monitor

@@ -133,7 +133,7 @@ Monitor interfaces aren't listed there. They show under "software interface mode
 ```bash
 ssh artoo 'netstat -lnup 2>/dev/null | grep -E "app_streamer|hdmiout|55[0-9][0-9]"'
 ```
-The guide assumes `app_streamer` on UDP **5550**. If yours shows another port, note it for step 8 (`HDMI_FWD`).
+The guide assumes `app_streamer` on UDP **5550** (confirmed on a real controller: `0.0.0.0:5550` is open in runlevel 4). Busybox `netstat` has no `-p`, so if this prints nothing, use `netstat -lnu` and look for `5550`. If yours shows another port, note it for step 8 (`HDMI_FWD`).
 `app_streamer` and `hdmiout` only run while the controller is paired (runlevel 4).
 
 **c) Current WiFi channel:**
@@ -340,6 +340,7 @@ sudo dd if=solo-drone-sd.img of=/dev/sdX bs=4M status=progress conv=fsync
 | `ssh: no matching host key type` | step 5 config missing, or use `ssh -o HostKeyAlgorithms=+ssh-rsa` |
 | `scp: Connection closed` | use `scp -O` |
 | `WARNING: wlan0-ap is not on channel 6` | hostapd kept its old channel: check `grep ^channel= /etc/hostapd.conf`, then run `/etc/init.d/hostapd restart` |
+| `bind 0.0.0.0:14550` / `bind ... 5005` errors in `/log/wfb-gs.log` | stock `telem_ctrl` / `stm32` still running and holding those ports: check `ps`, redo the `sed` + `init q` on the controller, then restart the script |
 | `could not create mon0` | the radio refused a monitor interface beside the AP. Use `AP_MODE=off` (controller WiFi off, HDMI only) |
 | Controller screen still "searching" | `artoo_link` not running, or the stock `stm32` still holds `/dev/ttymxc1`: `ps \| grep stm32`, then repeat the `sed` + `init q` |
 | Telemetry on the screen but no video | the drone's `vidlaunch` isn't running: on the drone, `ps \| grep vidlaunch` and `telinit 4` |

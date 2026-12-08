@@ -36,8 +36,13 @@ TXOPTS="-K $KEY -B 20 -G long -S 0 -L 0 -M $MCS -Q"
 log() { echo "$(date '+%H:%M:%S') solo-wfb-air: $*" | tee -a "$LOG"; }
 
 on_channel() {
-    iw dev "$WLAN" info 2>/dev/null | grep -q "type monitor" &&
-        iw dev "$WLAN" info 2>/dev/null | grep -q "channel $CHANNEL "
+    # monitor mode, and on CHANNEL (a missing channel line counts as OK: some
+    # kernels don't report one for monitor interfaces, and the guard must not
+    # restart the streams every 5 s because of that)
+    INFO=$(iw dev "$WLAN" info 2>/dev/null)
+    echo "$INFO" | grep -q "type monitor" || return 1
+    echo "$INFO" | grep -q "channel " || return 0
+    echo "$INFO" | grep -q "channel $CHANNEL "
 }
 
 radio_up() {

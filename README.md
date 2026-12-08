@@ -13,6 +13,7 @@ This is a log of my adventure converting the SOLO link used in the 3dr solo dron
 | [`docs/03-conversion-architecture.md`](docs/03-conversion-architecture.md) | wfb-ng vs OpenIPC vs RubyFPV, data flows, which to pick |
 | [`docs/04-hardware-and-flashing.md`](docs/04-hardware-and-flashing.md) | Controller SBC swap, wiring, building and flashing the STM32, ELRS mod |
 | [`docs/05-ardupilot-setup.md`](docs/05-ardupilot-setup.md) | ArduPilot parameters for each RC path |
+| [`docs/06-stock-hardware-wfb-guide.md`](docs/06-stock-hardware-wfb-guide.md) | **Step-by-step guide** (from an Arch Linux PC): stock Solo + controller on wfb-ng |
 | [`firmware/artoo`](firmware/artoo) | Controller STM32 firmware: OpenSolo artoo + 16-channel RC report, optional direct CRSF/ELRS output, SLIP bug fix, modern GCC build |
 | [`Controller/artoo-bridge`](Controller/artoo-bridge) | Linux daemon on the controller SBC: STM32 ⇄ RC backends, MAVLink router for QGC/Mission Planner, video fan-out |
 | [`Controller/wfb-ng`](Controller/wfb-ng) | wfb-ng ground config for path A |

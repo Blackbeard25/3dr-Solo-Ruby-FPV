@@ -203,8 +203,9 @@ init q; telinit 4
 ```
 Then start the ground station. `UNITS=imperial` matches your `sololink.conf`:
 ```bash
-UNITS=imperial /usr/local/bin/solo-wfb-gs.sh start
+UNITS=imperial setsid /usr/local/bin/solo-wfb-gs.sh start </dev/null
 ```
+(`setsid ... </dev/null` keeps the link running after you log out of SSH.)
 ```bash
 tail -f /log/wfb-gs.log
 ```
@@ -220,7 +221,7 @@ What you should see:
 
 If the HDMI pipeline uses a port other than 5550 (step 6b), restart with that port:
 ```bash
-/usr/local/bin/solo-wfb-gs.sh stop; HDMI_FWD=127.0.0.1:PORT UNITS=imperial /usr/local/bin/solo-wfb-gs.sh start
+/usr/local/bin/solo-wfb-gs.sh stop; HDMI_FWD=127.0.0.1:PORT UNITS=imperial setsid /usr/local/bin/solo-wfb-gs.sh start </dev/null
 ```
 
 ### 8b. Drone
@@ -230,7 +231,7 @@ controller changed channel, give the drone about 30 s to re-associate.
 
 **Option 1: over WiFi (simplest).** The drone drops off WiFi the moment wfb-ng starts, so run it detached:
 ```bash
-ssh solo "sed -i -e 's/^\(PAIR\|DSYN\|DFL\|MAV\|API\|RSSI\):/#&/' /etc/inittab && init q && telinit 4 && (nohup /usr/local/bin/solo-wfb-air.sh start >/dev/null 2>&1 &)"
+ssh solo "sed -i -e 's/^\(PAIR\|DSYN\|DFL\|MAV\|API\|RSSI\):/#&/' /etc/inittab && init q && telinit 4 && (setsid /usr/local/bin/solo-wfb-air.sh start </dev/null >/dev/null 2>&1 &)"
 ```
 
 **Option 2: over the USB console.** Do this if the drone isn't reachable over WiFi any more.
@@ -243,7 +244,7 @@ Log in as `root`, then run:
 sed -i -e 's/^\(PAIR\|DSYN\|DFL\|MAV\|API\|RSSI\):/#&/' /etc/inittab && init q && telinit 4
 ```
 ```bash
-/usr/local/bin/solo-wfb-air.sh start; tail -f /log/wfb-air.log
+setsid /usr/local/bin/solo-wfb-air.sh start </dev/null; tail -f /log/wfb-air.log
 ```
 Exit picocom with `Ctrl-A` then `Ctrl-X`.
 
@@ -269,7 +270,7 @@ ssh artoo 'pkill -f "wfb_tx.*-p 149"'
 Within about 0.5 s, QGC's Radio page should show throttle drop to about 900 µs, and an RC failsafe
 message if `FS_THR_ENABLE` is set (it is by default on the Solo). Restart everything afterwards:
 ```bash
-ssh artoo 'UNITS=imperial /usr/local/bin/solo-wfb-gs.sh restart'
+ssh artoo 'UNITS=imperial setsid /usr/local/bin/solo-wfb-gs.sh restart </dev/null >/dev/null 2>&1'
 ```
 
 If something fails, see [troubleshooting](#12-troubleshooting). A reboot of either device returns it to
@@ -297,7 +298,7 @@ Power-cycle both. The link should come up by itself in under a minute. Rerun the
 
 **Settings** go in the `WFB:` line as `env` variables, e.g.
 `WFB:4:respawn:/usr/bin/env UNITS=imperial MCS=1 LINK_OPTS="--button a.click_release=mode:5" /usr/local/bin/solo-wfb-gs.sh run`.
-Then run `init q` and `/usr/local/bin/solo-wfb-gs.sh restart`.
+Then run `init q` and `killall solo-wfb-gs.sh artoo_link wfb_tx wfb_rx`. init restarts it with the new settings.
 
 | Variable | Where | Default | Meaning |
 |---|---|---|---|

@@ -35,6 +35,8 @@ python3 -m unittest discover -s Controller/stock-imx6/tests    # host test
 
 ## Install
 
+Full walkthrough: [docs/06-stock-hardware-wfb-guide.md](../../docs/06-stock-hardware-wfb-guide.md).
+
 1. Back up the controller and drone (`/etc` at least). Generate one key pair and keep it **out of git**:
    `wfb_keygen` gives `gs.key` (controller, `/etc/wfb/gs.key`) and `drone.key` (drone, `/etc/wfb/drone.key`).
 2. Copy `wfb_tx wfb_rx artoo_link solo-wfb-gs.sh` to the controller's `/usr/local/bin`.

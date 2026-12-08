@@ -127,7 +127,7 @@ Run these and keep the output. They show whether the plan fits your controller b
 ssh artoo 'iw list | sed -n "/valid interface combinations/,/^$/p"'
 ```
 Look for a combination that includes `AP` together with `monitor`, e.g. `#{ managed, AP, ... }`.
-Monitor interfaces often aren't listed because mac80211 always allows them. If it's unclear, step 8 tests it directly.
+Monitor interfaces aren't listed there. They show under "software interface modes (can always be added)", which is what you want to see. Confirmed on a real controller: `mon0` can be created next to `wlan0-ap`.
 
 **b) What port does the HDMI video pipeline listen on?**
 ```bash
@@ -216,8 +216,8 @@ What you should see:
 * `rc: receiving stick data`.
 * If hostapd was on another channel: `hostapd channel set to 6, restarting it`. Your PC's WiFi drops
   for a few seconds. Rejoin `SoloLink_xxxxxx` and run `ssh artoo` again.
-* No `WARNING: mon0 is not on channel 6`. If you see it, the AP and monitor combination isn't working
-  (see [troubleshooting](#12-troubleshooting)).
+* No `WARNING: wlan0-ap is not on channel 6`. If you see it, hostapd didn't take the new channel:
+  run `grep ^channel= /etc/hostapd.conf` and `/etc/init.d/hostapd restart`.
 
 If the HDMI pipeline uses a port other than 5550 (step 6b), restart with that port:
 ```bash
@@ -339,7 +339,8 @@ sudo dd if=solo-drone-sd.img of=/dev/sdX bs=4M status=progress conv=fsync
 |---|---|
 | `ssh: no matching host key type` | step 5 config missing, or use `ssh -o HostKeyAlgorithms=+ssh-rsa` |
 | `scp: Connection closed` | use `scp -O` |
-| `WARNING: mon0 is not on channel 6` | The AP and monitor combination isn't working. Check `iw dev`. Use `AP_MODE=off` (controller WiFi off, HDMI only) |
+| `WARNING: wlan0-ap is not on channel 6` | hostapd kept its old channel: check `grep ^channel= /etc/hostapd.conf`, then run `/etc/init.d/hostapd restart` |
+| `could not create mon0` | the radio refused a monitor interface beside the AP. Use `AP_MODE=off` (controller WiFi off, HDMI only) |
 | Controller screen still "searching" | `artoo_link` not running, or the stock `stm32` still holds `/dev/ttymxc1`: `ps \| grep stm32`, then repeat the `sed` + `init q` |
 | Telemetry on the screen but no video | the drone's `vidlaunch` isn't running: on the drone, `ps \| grep vidlaunch` and `telinit 4` |
 | HDMI black, RTSP works | wrong `HDMI_FWD` port (step 6b), or `app_streamer`/`hdmiout` not running (`telinit 4` on the controller) |

@@ -71,8 +71,12 @@ radio_up() {
         iw dev "$MON" set channel "$CHANNEL" HT20
     fi
     iw dev "$MON" set txpower fixed 2000 2>/dev/null   # 20 dBm, respect your local rules
-    iw dev "$MON" info | grep -q "channel $CHANNEL " ||
-        echo "WARNING: $MON is not on channel $CHANNEL: $(iw dev "$MON" info | grep channel)"
+    # a monitor vif sharing the radio with the AP reports no channel of its own
+    # (seen on the Solo's 3.10 kernel), so check the interface that owns the channel
+    CHK=$MON
+    [ "$AP_MODE" = keep ] && CHK=$AP_IF
+    iw dev "$CHK" info | grep -q "channel $CHANNEL " ||
+        echo "WARNING: $CHK is not on channel $CHANNEL: $(iw dev "$CHK" info | grep channel)"
 }
 
 start() {

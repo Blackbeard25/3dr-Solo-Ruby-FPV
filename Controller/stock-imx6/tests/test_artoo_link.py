@@ -140,13 +140,15 @@ class ArtooLink(unittest.TestCase):
         rc_pkts, vframes, gframes, tframes = [], [], [], []
         vrx, grx, trx = Parser(), Parser(), Parser()
         hdmi_pkts, rtp_pkts = [], []
-        for i in range(60):
+        for i in range(90):
             sim.tick()
             sim.poll(0)
             if i == 30:
                 sim.press(Button.A, ButtonEvt.CLICK_RELEASE, 0)
                 # one second of wfb_rx stats
-                proc.stdin.write(b"1000\tRX_ANT\t2437:1:20\t0\t50:-70:-62:-55:10:20:30\n"
+                # idle video receiver (no camera) + live MAVLink receiver, as solo-wfb-gs.sh pipes them
+                proc.stdin.write(b"1000\tPKT\t0:0:0:0:0:0:0:0:0:0:0:0:0\n"
+                                 b"1000\tRX_ANT\t2437:1:20\t0\t50:-70:-62:-55:10:20:30\n"
                                  b"1000\tPKT\t50:50:0:1:50:50:2:3:0:0:0:0:0\n")
                 proc.stdin.flush()
             veh_feed.sendto(ap.heartbeat(), ("127.0.0.1", mav_in))
@@ -198,7 +200,7 @@ class ArtooLink(unittest.TestCase):
         rs = [f for f in sim.mav_frames if f.msgid == 109]
         self.assertTrue(rs)
         self.assertEqual((rs[0].sysid, rs[0].compid), (10, 0))
-        self.assertEqual(struct.unpack_from("<b", rs[0].payload, 4)[0], -62)
+        self.assertIn(-62, [struct.unpack_from("<b", f.payload, 4)[0] for f in rs])
 
         # uplink: GCS heartbeat (UDP) + our own heartbeat + SET_MODE from button A
         self.assertTrue(any(f.msgid == 0 and f.sysid == 200 for f in vframes))
@@ -217,6 +219,35 @@ class ArtooLink(unittest.TestCase):
         self.assertGreater(len(rtp_pkts), 20)
         self.assertEqual(rtp_pkts[-1][:2], b"\x80\x60")
         self.assertEqual(len(rtp_pkts[-1]), 104)
+
+
+    def test_requests_streams_without_gcs(self):
+        """With no GCS connected, artoo_link asks the autopilot for telemetry streams."""
+        veh_tx = udp()
+        mav_in = free_port()
+        proc = subprocess.Popen(
+            [self.exe, "--stm32", "/nonexistent", "--mav-in", str(mav_in),
+             "--mav-out", "127.0.0.1:%d" % veh_tx.getsockname()[1], "--gcs-port", "0", "--tcp", "0",
+             "--video-in", "0", "--rtsp", "0", "--rc", "127.0.0.1:9", "--shutdown", ""],
+            stderr=subprocess.DEVNULL)
+        try:
+            ap = Packer(sysid=1, compid=1, version=2)
+            feed = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            frames, rx = [], Parser()
+            for _ in range(25):
+                feed.sendto(ap.heartbeat(), ("127.0.0.1", mav_in))
+                time.sleep(0.1)
+                for d in drain(veh_tx):
+                    frames += rx.feed(d)
+            feed.close()
+        finally:
+            proc.kill()
+            proc.wait()
+            veh_tx.close()
+        reqs = [f for f in frames if f.msgid == 66]
+        streams = sorted(f.payload[4] for f in reqs)
+        self.assertEqual(streams, [2, 6, 10, 11, 12])
+        self.assertTrue(all(struct.unpack_from("<H", f.payload)[0] == 4 for f in reqs))
 
 
 if __name__ == "__main__":

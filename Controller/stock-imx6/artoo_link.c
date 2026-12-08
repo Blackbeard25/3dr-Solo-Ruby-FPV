@@ -407,6 +407,10 @@ static struct {
     /* link stats from wfb_rx */
     int rssi, rssi_valid;
     uint32_t lost, fec;
+    int win_rssi;                /* best RX_ANT avg since the last RADIO_STATUS */
+    double last_rx_ant;
+    double last_vehicle, last_streams_req;
+    int stream_hz;
 } S;
 
 /* ------------------------------------------------------------------ outputs */
@@ -666,6 +670,8 @@ static void on_vehicle_frame(const struct mavframe *f, void *ctx)
     int n = 0;
     int from_ap = f->sysid == S.target_sysid && f->compid == S.target_compid;
     (void)ctx;
+    if (from_ap && f->msgid == 0)
+        S.last_vehicle = now_s();
     if (!artoo_wants(f->msgid))
         return;
     if (from_ap)
@@ -935,8 +941,11 @@ static void rtsp_read(struct rtsp_client *c)
 
 static char stats_line[512];
 static int stats_len;
-static int best_rssi = -128;
 
+/* Several wfb_rx instances (video and MAVLink streams) can write their -l stats to
+ * our stdin. Lines are aggregated and turned into one RADIO_STATUS per second from
+ * the main loop, so a stream that is idle (no camera = no video) cannot blank the
+ * signal bars while another stream is receiving. */
 static void stats_parse(char *line)
 {
     char *f[8];
@@ -949,19 +958,49 @@ static void stats_parse(char *line)
     if (nf >= 5 && !strcmp(f[1], "RX_ANT")) {
         /* ts RX_ANT freq:mcs:bw ant count:rssi_min:rssi_avg:rssi_max:snr... */
         int count, rmin, ravg;
-        if (sscanf(f[4], "%d:%d:%d", &count, &rmin, &ravg) == 3 && ravg > best_rssi)
-            best_rssi = ravg;
+        if (sscanf(f[4], "%d:%d:%d", &count, &rmin, &ravg) == 3 && count > 0) {
+            if (ravg > S.win_rssi)
+                S.win_rssi = ravg;
+            S.last_rx_ant = now_s();
+        }
     } else if (nf >= 3 && !strcmp(f[1], "PKT")) {
         unsigned v[13] = {0};
         sscanf(f[2], "%u:%u:%u:%u:%u:%u:%u:%u:%u", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8]);
         S.fec += v[6];
         S.lost += v[7];
-        if (v[0] == 0)
-            best_rssi = -128;           /* nothing received this interval */
-        S.rssi = best_rssi;
         S.rssi_valid = 1;
-        send_radio_status();
-        best_rssi = -128;
+    }
+}
+
+static void link_stats_tick(double t)
+{
+    if (!S.rssi_valid)
+        return;                       /* no wfb_rx stats on stdin */
+    S.rssi = t - S.last_rx_ant < 1.5 ? S.win_rssi : -128;
+    if (S.rssi > 0)
+        S.rssi = 0;                   /* very close range can read above 0 dBm */
+    S.win_rssi = -128;
+    send_radio_status();
+}
+
+/* Ask the autopilot for the telemetry the artoo screen shows. On the stock Solo
+ * the SoloLink services requested these; ArduPilot otherwise only sends HEARTBEAT
+ * (SRx_* = 0), so the screen shows "connected" with no GPS/battery. Only done while
+ * no ground station is connected - a GCS makes its own requests. */
+static void request_streams(void)
+{
+    /* MAV_DATA_STREAM: 2 EXTENDED_STATUS (SYS_STATUS, GPS_RAW_INT), 6 POSITION,
+     * 10 EXTRA1 (ATTITUDE), 11 EXTRA2 (VFR_HUD), 12 EXTRA3 (EKF, battery) */
+    static const uint8_t ids[] = {2, 6, 10, 11, 12};
+    unsigned i;
+    for (i = 0; i < sizeof ids; i++) {
+        uint8_t p[6], out[32];
+        put16(p, S.stream_hz);
+        p[2] = S.target_sysid;
+        p[3] = S.target_compid;
+        p[4] = ids[i];
+        p[5] = 1;
+        to_vehicle(out, mav_pack_v1(S.sysid, 190, 66, p, 6, out));
     }
 }
 
@@ -1032,6 +1071,7 @@ static void usage(void)
         "  --button B.EVENT=ACT   e.g. a.click_release=mode:5 or b.hold=exec:/path, repeatable\n"
         "  --target-sysid N       autopilot sysid (1)\n"
         "  --stats-stdin          read wfb_rx stats (-l) on stdin for RSSI\n"
+        "  --stream-hz N          request telemetry streams at N Hz while no GCS is connected (4), 0 = off\n"
         "  -v                     verbose\n");
     exit(2);
 }
@@ -1043,7 +1083,7 @@ int main(int argc, char **argv)
         {"gcs-port", 1, 0, 'g'}, {"gcs-bcast", 1, 0, 'G'}, {"tcp", 1, 0, 't'},
         {"video-in", 1, 0, 'i'}, {"video-fwd", 1, 0, 'f'}, {"video-gcs-port", 1, 0, 'p'},
         {"rtsp", 1, 0, 'R'}, {"shot", 1, 0, 'S'}, {"units", 1, 0, 'u'}, {"shutdown", 1, 0, 'x'},
-        {"button", 1, 0, 'b'}, {"target-sysid", 1, 0, 'T'}, {"stats-stdin", 0, 0, 'I'},
+        {"button", 1, 0, 'b'}, {"target-sysid", 1, 0, 'T'}, {"stats-stdin", 0, 0, 'I'}, {"stream-hz", 1, 0, 'H'},
         {"help", 0, 0, 'h'}, {0, 0, 0, 0}};
     int o, i;
     double next_1hz = 0;
@@ -1065,6 +1105,8 @@ int main(int argc, char **argv)
     S.sysid = 255;
     S.target_sysid = 1;
     S.target_compid = 1;
+    S.stream_hz = 4;
+    S.win_rssi = -128;
 
     while ((o = getopt_long(argc, argv, "vh", opts, NULL)) != -1) {
         switch (o) {
@@ -1085,6 +1127,7 @@ int main(int argc, char **argv)
         case 'b': if (parse_button(optarg)) { fprintf(stderr, "bad --button %s\n", optarg); usage(); } break;
         case 'T': S.target_sysid = atoi(optarg); break;
         case 'I': S.stats_stdin = 1; break;
+        case 'H': S.stream_hz = atoi(optarg); break;
         case 'v': verbose = 1; break;
         default: usage();
         }
@@ -1147,6 +1190,11 @@ int main(int argc, char **argv)
                 stm32_send(M_SOLO_APP_CONNECTION, &b, 1);
             }
             send_heartbeat();
+            link_stats_tick(t);
+            if (S.stream_hz > 0 && t - S.last_vehicle < 3.0 && !app && t - S.last_streams_req >= 5.0) {
+                request_streams();
+                S.last_streams_req = t;
+            }
             if (verbose && ((int)t % 30) == 0)
                 logmsg("stats: rc=%llu video=%llu stm32 rx=%llu tx=%llu rssi=%d",
                        (unsigned long long)S.rc_frames, (unsigned long long)S.video_pkts,

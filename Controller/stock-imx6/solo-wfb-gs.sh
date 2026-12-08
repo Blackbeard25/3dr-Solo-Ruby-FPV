@@ -92,17 +92,18 @@ start() {
     radio_up || { echo "could not create $MON"; exit 1; }
     $BIN/wfb_tx $TXOPTS -p $P_MAV_UP -k 1 -n 2 -u 14551 "$MON" >>"$LOG" 2>&1 &
     $BIN/wfb_tx $TXOPTS -p $P_RC_UP -k 1 -n 2 -u 5005 "$MON" >>"$LOG" 2>&1 &
-    $BIN/wfb_rx -K "$KEY" -p $P_MAV_DN -c 127.0.0.1 -u 14600 "$MON" >>"$LOG" 2>&1 &
-    # video wfb_rx prints link stats (RSSI, FEC, lost) once a second: artoo_link turns
-    # them into RADIO_STATUS for the artoo signal bars and the GCS
+    # both receivers print link stats (RSSI, FEC, lost) once a second; artoo_link merges
+    # them into RADIO_STATUS for the artoo signal bars and the GCS. The MAVLink stream
+    # always carries traffic (heartbeats); video only does with a camera on HDMI.
     set -- --stm32 /dev/ttymxc1 --rc 127.0.0.1:5005 \
         --mav-in 14600 --mav-out 127.0.0.1:14551 \
         --gcs-port 14550 --gcs-bcast "$GCS_BCAST" --tcp 5760 \
         --video-in 5560 --video-gcs-port 5600 --rtsp 8554 \
         --units "$UNITS" --shot "wfb-ng" --stats-stdin
     [ -n "$HDMI_FWD" ] && set -- "$@" --video-fwd "$HDMI_FWD"
-    ( $BIN/wfb_rx -K "$KEY" -p $P_VIDEO -c 127.0.0.1 -u 5560 -l 1000 "$MON" 2>>"$LOG" |
-      $BIN/artoo_link "$@" $LINK_OPTS >>"$LOG" 2>&1 ) &
+    ( { $BIN/wfb_rx -K "$KEY" -p $P_MAV_DN -c 127.0.0.1 -u 14600 -l 1000 "$MON" 2>>"$LOG" &
+        $BIN/wfb_rx -K "$KEY" -p $P_VIDEO -c 127.0.0.1 -u 5560 -l 1000 "$MON" 2>>"$LOG"
+        wait; } | $BIN/artoo_link "$@" $LINK_OPTS >>"$LOG" 2>&1 ) &
     echo "wfb gs started on $MON ch $CHANNEL (AP_MODE=$AP_MODE)"
 }
 

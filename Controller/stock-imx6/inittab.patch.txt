@@ -26,6 +26,9 @@ init.d/netinit creates wlan0-ap on phy0 with iw, init.d/hostapd starts hostapd w
 /etc/hostapd.conf, and init.d/dnsmasq serves DHCP to the tablet. configinit restores
 hostapd.conf at boot unless hostapd.conf.md5 matches; solo-wfb-gs.sh rewrites the .md5
 when it pins the channel.
+init.d/hostapd always resets channel=0 (auto) on the controller (hostapdconfig.py --channel
+wlan0, and wlan0 is never associated), so the AP boots on an auto-picked channel and
+solo-wfb-gs.sh moves it to CHANNEL and restarts hostapd directly each time it starts.
 
 Steps (keep a copy: cp /etc/inittab /etc/inittab.sololink):
 

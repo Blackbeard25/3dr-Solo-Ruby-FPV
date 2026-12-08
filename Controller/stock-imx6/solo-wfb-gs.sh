@@ -50,9 +50,18 @@ fix_hostapd_channel() {
         grep -q '^channel=' "$HOSTAPD_CONF" || echo "channel=$CHANNEL" >> "$HOSTAPD_CONF"
         md5sum "$(realpath "$HOSTAPD_CONF")" > "$HOSTAPD_CONF.md5"
         sync
-        echo "hostapd channel set to $CHANNEL, restarting it"
-        /etc/init.d/hostapd restart || true
-        sleep 2
+        echo "hostapd.conf: channel=$CHANNEL"
+    fi
+    # Restart hostapd directly, NOT via /etc/init.d/hostapd: that script runs
+    # 'hostapdconfig.py --channel wlan0', which rewrites channel=0 (auto/ACS) whenever
+    # wlan0 is not associated - always the case on the controller. So at every boot
+    # the AP comes up on an auto-picked channel and has to be moved here.
+    if ! iw dev "$AP_IF" info 2>/dev/null | grep -q "channel $CHANNEL "; then
+        echo "moving the AP to channel $CHANNEL (restarting hostapd)"
+        start-stop-daemon -K -x /usr/sbin/hostapd 2>/dev/null || killall hostapd 2>/dev/null
+        sleep 1
+        /usr/sbin/hostapd -B "$HOSTAPD_CONF"
+        sleep 3
     fi
 }
 

@@ -3,9 +3,8 @@ Verified against a real Solo's LATEST squashfs (/etc/inittab and /etc/init.d).
 
 How the Solo's filesystem works (matters for installing):
   * / is a read-only squashfs (SD partition LATEST; GOLDEN is the factory copy).
-  * Only /etc is writable: it is an overlay on the RWFS partition. Everything else
-    (/usr, /usr/local, /bin) is read-only, so the wfb files are installed in /etc/wfb.
-    /log (LOG partition) is writable too and holds the logs.
+  * Changes go to an overlay on the RWFS partition, so editing /etc/inittab or copying
+    to /usr/local/bin on the live drone just works, and leaves the squashfs untouched.
   * A firmware update or factory reset brings back the stock inittab (undoing this).
   * /etc/init.d/configinit checks sololink.conf, hostapd.conf and wpa_supplicant.conf
     against their .md5 files at boot and restores defaults on mismatch. Nothing here
@@ -37,7 +36,7 @@ Steps (keep a copy: cp /etc/inittab /etc/inittab.sololink):
 
   sed -i -e 's/^\(PAIR\|DSYN\|DFL\|MAV\|API\|RSSI\):/#&/' /etc/inittab
   sed -i -e 's/^id:3:initdefault:/id:4:initdefault:/' /etc/inittab
-  echo 'WFB:4:respawn:/etc/wfb/solo-wfb-air.sh run' >> /etc/inittab
+  echo 'WFB:4:respawn:/usr/local/bin/solo-wfb-air.sh run' >> /etc/inittab
   init q && telinit 4
 
 Revert: cp /etc/inittab.sololink /etc/inittab && reboot

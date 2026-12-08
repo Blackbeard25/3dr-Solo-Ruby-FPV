@@ -34,7 +34,7 @@ cd out && ./wfb_keygen
 Copy the files to the Solo, using the stock root login documented by OpenSolo:
 
 ```bash
-scp out/wfb_tx out/wfb_rx out/serial_udp Drone/stock-imx6/solo-wfb-air.sh root@10.1.1.10:/etc/wfb/
+scp out/wfb_tx out/wfb_rx out/serial_udp Drone/stock-imx6/solo-wfb-air.sh root@10.1.1.10:/usr/local/bin/
 ```
 
 ```bash

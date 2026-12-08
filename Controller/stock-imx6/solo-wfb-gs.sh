@@ -16,9 +16,8 @@
 # same ath9k). A monitor interface is added next to the AP for wfb-ng, so both
 # share one channel. AP_MODE=off gives the radio to wfb-ng only (HDMI only, no tablet).
 #
-# Install: copy wfb_tx wfb_rx artoo_link solo-wfb-gs.sh and gs.key to /etc/wfb/
-# (the Solo's / is a read-only squashfs; /etc is the writable RWFS overlay),
-# then apply inittab.patch.txt.
+# Install: copy wfb_tx wfb_rx artoo_link solo-wfb-gs.sh to /usr/local/bin,
+# gs.key to /etc/wfb/, then apply inittab.patch.txt.
 set -u
 
 PHY=${PHY:-phy0}
@@ -29,7 +28,7 @@ HOSTAPD_CONF=${HOSTAPD_CONF:-/etc/hostapd.conf}
 CHANNEL=${CHANNEL:-6}             # must match the drone
 KEY=${KEY:-/etc/wfb/gs.key}
 MCS=${MCS:-1}
-BIN=${BIN:-$(cd "$(dirname "$0")" && pwd)}   # default: wherever this script is installed
+BIN=${BIN:-/usr/local/bin}
 LOG=${LOG:-/log/wfb-gs.log}
 GCS_BCAST=${GCS_BCAST:-10.1.1.255:14550}
 HDMI_FWD=${HDMI_FWD:-127.0.0.1:5550}   # stock app_streamer input; empty = no HDMI copy

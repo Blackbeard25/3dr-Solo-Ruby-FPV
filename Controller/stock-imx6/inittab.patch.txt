@@ -13,7 +13,10 @@ Stock runlevel-4 services on the controller (meta-3dr .../imx6solo-3dr-artoo/ini
 
 hostapd and the DHCP server for the tablet are started from /etc/init.d and stay as they are;
 solo-wfb-gs.sh pins hostapd to CHANNEL (backup in /etc/hostapd.conf.sololink).
-(verify against your SD backup: exact labels, and whether runlevel 4 is entered by pair_server)
+Verified from the drone image: hostapd is started by /etc/init.d/hostapd when sololink.conf has
+ApEnable=True, wlan0-ap is created on phy0 by /etc/init.d/netinit with iw, and configinit restores
+hostapd.conf at boot unless hostapd.conf.md5 matches (solo-wfb-gs.sh rewrites it).
+(still to verify on the controller image: the exact inittab labels and default runlevel)
 
 Steps (keep a copy: cp /etc/inittab /etc/inittab.sololink):
 
@@ -22,4 +25,6 @@ Steps (keep a copy: cp /etc/inittab /etc/inittab.sololink):
   echo 'WFB:4:respawn:/usr/local/bin/solo-wfb-gs.sh run' >> /etc/inittab
   init q && telinit 4
 
-Revert: cp /etc/inittab.sololink /etc/inittab && cp /etc/hostapd.conf.sololink /etc/hostapd.conf && reboot
+Revert: cp /etc/inittab.sololink /etc/inittab
+        cp /etc/hostapd.conf.sololink /etc/hostapd.conf && md5sum $(realpath /etc/hostapd.conf) > /etc/hostapd.conf.md5
+        reboot

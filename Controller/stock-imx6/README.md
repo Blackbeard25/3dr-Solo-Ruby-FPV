@@ -56,7 +56,10 @@ HDMI only, all airtime for wfb), `HDMI_FWD=` (turns the HDMI copy off), `UNITS=i
   follows the AP's channel. Check that `iw dev mon0 info` shows channel 6 and that the drone
   receives injected frames. Tablet WiFi and wfb share airtime, so keep the tablet traffic light.
   If it doesn't work, use `AP_MODE=off` and HDMI only.
-* **Interface name and hostapd config path** (`wlan0-ap`, `/etc/hostapd.conf`). Check against the SD backup.
+* **Interface name and hostapd config path**: `wlan0-ap` on `phy0`, `/etc/hostapd.conf` and `iw` are
+  confirmed by the init scripts in the drone image, which the controller shares. `configinit` restores
+  `hostapd.conf` at boot unless `hostapd.conf.md5` matches, so `solo-wfb-gs.sh` rewrites the `.md5`
+  whenever it changes the channel.
 * **`app_streamer` → `hdmiout`.** If HDMI stays black, check what `app_streamer` listens on in
   `/etc/sololink.conf`, then set `HDMI_FWD`.
 * **Late RTSP joiners need SPS/PPS.** If the picture only appears after a while, make `vidlaunch`

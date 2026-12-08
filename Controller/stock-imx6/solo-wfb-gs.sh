@@ -39,15 +39,19 @@ P_VIDEO=0; P_MAV_DN=16; P_MAV_UP=144; P_RC_UP=149
 TXOPTS="-K $KEY -B 20 -G long -S 0 -L 0 -M $MCS -Q"
 
 fix_hostapd_channel() {
-    # ACS / auto channel would move the AP (and with it wfb-ng) away from the drone
+    # ACS / auto channel would move the AP (and with it wfb-ng) away from the drone.
+    # SoloLink's /etc/init.d/configinit checks hostapd.conf against hostapd.conf.md5 at
+    # every boot and restores it from .back/.orig (default SSID + password) on mismatch,
+    # so the .md5 must be rewritten after any edit.
     [ -f "$HOSTAPD_CONF" ] || return 0
     if ! grep -q "^channel=$CHANNEL\$" "$HOSTAPD_CONF"; then
         [ -f "$HOSTAPD_CONF.sololink" ] || cp "$HOSTAPD_CONF" "$HOSTAPD_CONF.sololink"
         sed -i -e "s/^channel=.*/channel=$CHANNEL/" "$HOSTAPD_CONF"
         grep -q '^channel=' "$HOSTAPD_CONF" || echo "channel=$CHANNEL" >> "$HOSTAPD_CONF"
+        md5sum "$(realpath "$HOSTAPD_CONF")" > "$HOSTAPD_CONF.md5"
+        sync
         echo "hostapd channel set to $CHANNEL, restarting it"
-        killall -HUP hostapd 2>/dev/null || true
-        /etc/init.d/hostapd restart 2>/dev/null || true
+        /etc/init.d/hostapd restart || true
         sleep 2
     fi
 }

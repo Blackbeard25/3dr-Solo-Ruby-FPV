@@ -39,7 +39,7 @@ Full walkthrough: [docs/06-stock-hardware-wfb-guide.md](../../docs/06-stock-hard
 
 1. Back up the controller and drone (`/etc` at least). Generate one key pair and keep it **out of git**:
    `wfb_keygen` gives `gs.key` (controller, `/etc/wfb/gs.key`) and `drone.key` (drone, `/etc/wfb/drone.key`).
-2. Copy `wfb_tx wfb_rx artoo_link solo-wfb-gs.sh` to the controller's `/usr/local/bin`.
+2. Copy `wfb_tx wfb_rx artoo_link solo-wfb-gs.sh` to the controller's `/etc/wfb/`. `/` is a read-only squashfs; only `/etc` (the RWFS overlay) and `/log` are writable.
 3. Run `solo-wfb-gs.sh start` by hand while `stm32` is stopped, and watch `/log/wfb-gs.log`.
    Once it works, apply `inittab.patch.txt`.
 4. Tablet: join the controller's normal WiFi.

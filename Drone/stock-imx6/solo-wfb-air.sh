@@ -9,8 +9,9 @@
 #               with its own failsafe (throttle 900us after 0.4 s silence)
 # and replacing telem_forwarder by serial_udp (plain MAVLink, no LinkPacket).
 #
-# Install: copy wfb_tx wfb_rx serial_udp drone.key solo-wfb-air.sh to
-# /usr/local/bin (keys to /etc/wfb/), then apply inittab.patch.
+# Install: copy wfb_tx wfb_rx serial_udp solo-wfb-air.sh and drone.key to /etc/wfb/
+# (the Solo's / is a read-only squashfs; /etc is the writable RWFS overlay),
+# then apply inittab.patch.txt.
 # Run manually first:  solo-wfb-air.sh start   (needs root, which Solo is)
 set -u
 
@@ -20,7 +21,7 @@ KEY=${KEY:-/etc/wfb/drone.key}
 MCS=${MCS:-1}
 VIDEO_FEC_K=${VIDEO_FEC_K:-8}
 VIDEO_FEC_N=${VIDEO_FEC_N:-12}
-BIN=${BIN:-/usr/local/bin}
+BIN=${BIN:-$(cd "$(dirname "$0")" && pwd)}   # default: wherever this script is installed
 LOG=${LOG:-/log/wfb-air.log}
 
 # wfb-ng stream ids (radio ports): match wfb-ng master.cfg + our RC stream

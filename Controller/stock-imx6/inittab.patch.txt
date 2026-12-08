@@ -31,7 +31,7 @@ Steps (keep a copy: cp /etc/inittab /etc/inittab.sololink):
 
   sed -i -e 's/^\(RCTX\|PAIR\|APP\|WIFI\|TLM\|TLG\):/#&/' /etc/inittab
   sed -i -e 's/^id:3:initdefault:/id:4:initdefault:/' /etc/inittab
-  echo 'WFB:4:respawn:/usr/local/bin/solo-wfb-gs.sh run' >> /etc/inittab
+  echo 'WFB:4:respawn:/etc/wfb/solo-wfb-gs.sh run' >> /etc/inittab
   init q && telinit 4
 
 Revert: cp /etc/inittab.sololink /etc/inittab

@@ -145,43 +145,46 @@ ssh artoo 'grep -E "^(channel|ssid)=" /etc/hostapd.conf'
 
 Both devices are still on the stock link, so copy everything now.
 
+Everything goes in `/etc/wfb/`. On the Solo, `/` is a read-only squashfs. Only `/etc` (an overlay on
+the `RWFS` partition) and `/log` are writable, so `/usr/local/bin` fails with "Read-only file system".
+
 **Controller:**
 ```bash
 cd Drone/stock-imx6/out
 ```
 ```bash
-ssh artoo 'mkdir -p /usr/local/bin /etc/wfb'
+ssh artoo 'mkdir -p /etc/wfb'
 ```
 ```bash
-scp -O wfb_tx wfb_rx artoo_link ../../../Controller/stock-imx6/solo-wfb-gs.sh artoo:/usr/local/bin/
+scp -O wfb_tx wfb_rx artoo_link ../../../Controller/stock-imx6/solo-wfb-gs.sh artoo:/etc/wfb/
 ```
 ```bash
 scp -O gs.key artoo:/etc/wfb/gs.key
 ```
 ```bash
-ssh artoo 'chmod +x /usr/local/bin/*; chmod 600 /etc/wfb/gs.key; cp /etc/inittab /etc/inittab.sololink'
+ssh artoo 'chmod +x /etc/wfb/*; chmod 600 /etc/wfb/gs.key; cp /etc/inittab /etc/inittab.sololink'
 ```
 
 **Drone:**
 ```bash
-ssh solo 'mkdir -p /usr/local/bin /etc/wfb'
+ssh solo 'mkdir -p /etc/wfb'
 ```
 ```bash
-scp -O wfb_tx wfb_rx serial_udp ../solo-wfb-air.sh solo:/usr/local/bin/
+scp -O wfb_tx wfb_rx serial_udp ../solo-wfb-air.sh solo:/etc/wfb/
 ```
 ```bash
 scp -O drone.key solo:/etc/wfb/drone.key
 ```
 ```bash
-ssh solo 'chmod +x /usr/local/bin/*; chmod 600 /etc/wfb/drone.key; cp /etc/inittab /etc/inittab.sololink'
+ssh solo 'chmod +x /etc/wfb/*; chmod 600 /etc/wfb/drone.key; cp /etc/inittab /etc/inittab.sololink'
 ```
 
 Quick check that the binaries run on the iMX6:
 ```bash
-ssh solo /usr/local/bin/wfb_tx -h 2>&1 | head -3
+ssh solo /etc/wfb/wfb_tx -h 2>&1 | head -3
 ```
 ```bash
-ssh artoo /usr/local/bin/artoo_link --help 2>&1 | head -3
+ssh artoo /etc/wfb/artoo_link --help 2>&1 | head -3
 ```
 
 ## 8. First test, by hand (nothing permanent yet)
@@ -203,7 +206,7 @@ init q; telinit 4
 ```
 Then start the ground station. `UNITS=imperial` matches your `sololink.conf`:
 ```bash
-UNITS=imperial setsid /usr/local/bin/solo-wfb-gs.sh start </dev/null
+UNITS=imperial setsid /etc/wfb/solo-wfb-gs.sh start </dev/null
 ```
 (`setsid ... </dev/null` keeps the link running after you log out of SSH.)
 ```bash
@@ -221,7 +224,7 @@ What you should see:
 
 If the HDMI pipeline uses a port other than 5550 (step 6b), restart with that port:
 ```bash
-/usr/local/bin/solo-wfb-gs.sh stop; HDMI_FWD=127.0.0.1:PORT UNITS=imperial setsid /usr/local/bin/solo-wfb-gs.sh start </dev/null
+/etc/wfb/solo-wfb-gs.sh stop; HDMI_FWD=127.0.0.1:PORT UNITS=imperial setsid /etc/wfb/solo-wfb-gs.sh start </dev/null
 ```
 
 ### 8b. Drone
@@ -231,7 +234,7 @@ controller changed channel, give the drone about 30 s to re-associate.
 
 **Option 1: over WiFi (simplest).** The drone drops off WiFi the moment wfb-ng starts, so run it detached:
 ```bash
-ssh solo "sed -i -e 's/^\(PAIR\|DSYN\|DFL\|MAV\|API\|RSSI\):/#&/' /etc/inittab && init q && telinit 4 && (setsid /usr/local/bin/solo-wfb-air.sh start </dev/null >/dev/null 2>&1 &)"
+ssh solo "sed -i -e 's/^\(PAIR\|DSYN\|DFL\|MAV\|API\|RSSI\):/#&/' /etc/inittab && init q && telinit 4 && (setsid /etc/wfb/solo-wfb-air.sh start </dev/null >/dev/null 2>&1 &)"
 ```
 
 **Option 2: over the USB console.** Do this if the drone isn't reachable over WiFi any more.
@@ -244,7 +247,7 @@ Log in as `root`, then run:
 sed -i -e 's/^\(PAIR\|DSYN\|DFL\|MAV\|API\|RSSI\):/#&/' /etc/inittab && init q && telinit 4
 ```
 ```bash
-setsid /usr/local/bin/solo-wfb-air.sh start </dev/null; tail -f /log/wfb-air.log
+setsid /etc/wfb/solo-wfb-air.sh start </dev/null; tail -f /log/wfb-air.log
 ```
 Exit picocom with `Ctrl-A` then `Ctrl-X`.
 
@@ -270,7 +273,7 @@ ssh artoo 'pkill -f "wfb_tx.*-p 149"'
 Within about 0.5 s, QGC's Radio page should show throttle drop to about 900 µs, and an RC failsafe
 message if `FS_THR_ENABLE` is set (it is by default on the Solo). Restart everything afterwards:
 ```bash
-ssh artoo 'UNITS=imperial setsid /usr/local/bin/solo-wfb-gs.sh restart </dev/null >/dev/null 2>&1'
+ssh artoo 'UNITS=imperial setsid /etc/wfb/solo-wfb-gs.sh restart </dev/null >/dev/null 2>&1'
 ```
 
 If something fails, see [troubleshooting](#12-troubleshooting). A reboot of either device returns it to
@@ -287,17 +290,17 @@ want to compare. The drone and controller must use the same `MCS` and `CHANNEL` 
 
 **Controller:**
 ```bash
-ssh artoo "sed -i -e 's/^id:3:initdefault:/id:4:initdefault:/' /etc/inittab && echo 'WFB:4:respawn:/usr/bin/env UNITS=imperial /usr/local/bin/solo-wfb-gs.sh run' >> /etc/inittab"
+ssh artoo "sed -i -e 's/^id:3:initdefault:/id:4:initdefault:/' /etc/inittab && echo 'WFB:4:respawn:/usr/bin/env UNITS=imperial /etc/wfb/solo-wfb-gs.sh run' >> /etc/inittab"
 ```
 **Drone** (over USB console, or over WiFi before step 8b):
 ```bash
-sed -i -e 's/^id:3:initdefault:/id:4:initdefault:/' /etc/inittab && echo 'WFB:4:respawn:/usr/local/bin/solo-wfb-air.sh run' >> /etc/inittab
+sed -i -e 's/^id:3:initdefault:/id:4:initdefault:/' /etc/inittab && echo 'WFB:4:respawn:/etc/wfb/solo-wfb-air.sh run' >> /etc/inittab
 ```
 
 Power-cycle both. The link should come up by itself in under a minute. Rerun the 8c checks, including the failsafe.
 
 **Settings** go in the `WFB:` line as `env` variables, e.g.
-`WFB:4:respawn:/usr/bin/env UNITS=imperial MCS=1 LINK_OPTS="--button a.click_release=mode:5" /usr/local/bin/solo-wfb-gs.sh run`.
+`WFB:4:respawn:/usr/bin/env UNITS=imperial MCS=1 LINK_OPTS="--button a.click_release=mode:5" /etc/wfb/solo-wfb-gs.sh run`.
 Then run `init q` and `killall solo-wfb-gs.sh artoo_link wfb_tx wfb_rx`. init restarts it with the new settings.
 
 | Variable | Where | Default | Meaning |

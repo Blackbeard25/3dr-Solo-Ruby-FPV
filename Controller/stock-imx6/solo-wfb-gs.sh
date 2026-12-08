@@ -21,7 +21,7 @@
 set -u
 
 PHY=${PHY:-phy0}
-AP_IF=${AP_IF:-wlan0-ap}          # stock SoloLink AP interface name (verify: iw dev)
+AP_IF=${AP_IF:-wlan0-ap}          # stock SoloLink AP interface (created by init.d/netinit)
 MON=${MON:-mon0}
 AP_MODE=${AP_MODE:-keep}          # keep | off
 HOSTAPD_CONF=${HOSTAPD_CONF:-/etc/hostapd.conf}

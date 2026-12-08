@@ -33,19 +33,55 @@ P_RC_UP=149    # 0x95 gs->drone (SoloLink RC packets for pixrc)
 # ath9k: no LDPC TX, keep STBC off for broad compatibility
 TXOPTS="-K $KEY -B 20 -G long -S 0 -L 0 -M $MCS -Q"
 
-radio_up() {
-    # stop anything that manages wlan0 the SoloLink way (init.d/networking runs
-    # 'ifup wlan0' -> wpa_supplicant + udhcpc at boot because StationEnable=True)
-    ifdown "$WLAN" 2>/dev/null
-    killall -q wpa_supplicant udhcpc hostapd 2>/dev/null
-    ip link set "$WLAN" down
-    iw dev "$WLAN" set monitor otherbss || iw dev "$WLAN" set type monitor
-    ip link set "$WLAN" up
-    iw dev "$WLAN" set channel "$CHANNEL" HT20
-    iw dev "$WLAN" set txpower fixed 2000 2>/dev/null   # 20 dBm, respect your local rules
+log() { echo "$(date '+%H:%M:%S') solo-wfb-air: $*" | tee -a "$LOG"; }
+
+on_channel() {
+    iw dev "$WLAN" info 2>/dev/null | grep -q "type monitor" &&
+        iw dev "$WLAN" info 2>/dev/null | grep -q "channel $CHANNEL "
 }
 
-start() {
+radio_up() {
+    # stop anything that manages wlan0 the SoloLink way (init.d/networking runs
+    # 'ifup wlan0' -> wpa_supplicant + udhcpc at boot because StationEnable=True).
+    # wpa_supplicant must be really gone: while it lives it keeps scanning, which
+    # hops the radio across channels even after the switch to monitor mode.
+    ifdown "$WLAN" >>"$LOG" 2>&1
+    for i in 1 2 3 4 5 6; do
+        pidof wpa_supplicant udhcpc hostapd >/dev/null || break
+        killall -q wpa_supplicant udhcpc hostapd 2>/dev/null
+        [ $i -ge 4 ] && killall -q -9 wpa_supplicant udhcpc hostapd 2>/dev/null
+        sleep 1
+    done
+    pidof wpa_supplicant >/dev/null && log "WARNING: wpa_supplicant still running"
+    ip link set "$WLAN" down
+    iw dev "$WLAN" set monitor otherbss 2>/dev/null || iw dev "$WLAN" set type monitor >>"$LOG" 2>&1
+    ip link set "$WLAN" up
+    for i in 1 2 3 4 5; do
+        iw dev "$WLAN" set channel "$CHANNEL" HT20 >>"$LOG" 2>&1 ||
+            iw dev "$WLAN" set freq $((2407 + 5 * CHANNEL)) HT20 >>"$LOG" 2>&1
+        on_channel && break
+        sleep 1
+    done
+    iw dev "$WLAN" set txpower fixed 2000 2>/dev/null   # 20 dBm, respect your local rules
+    if on_channel; then
+        log "radio: $WLAN monitor on channel $CHANNEL"
+    else
+        log "WARNING: radio not on channel $CHANNEL: $(iw dev "$WLAN" info | grep -E 'type|channel' | tr '\n' ' ')"
+    fi
+}
+
+# Keep the radio where wfb-ng needs it: if anything (a stock script, a respawned
+# wpa_supplicant) moves it, put it back and restart the streams.
+guard() {
+    while sleep 5; do
+        on_channel && continue
+        log "radio moved off channel $CHANNEL ($(iw dev "$WLAN" info | grep -E 'type|channel' | tr '\n' ' ')), fixing"
+        stop_streams
+        start_streams
+    done
+}
+
+start_streams() {
     radio_up
     # vidlaunch hard-codes the controller address 10.1.1.1:5550 - make that
     # address local so its RTP stream lands in wfb_tx without patching it
@@ -57,11 +93,23 @@ start() {
     $BIN/wfb_rx -K "$KEY" -p $P_RC_UP -c 127.0.0.1 -u 5005 "$WLAN" >>"$LOG" 2>&1 &
     # Pixhawk TELEM: 921600 8N1 RTS/CTS (sololink.conf telemDev/telemBaud/telemFlow)
     $BIN/serial_udp -d /dev/ttymxc1 -b 921600 -r -l 14561 -t 127.0.0.1:14562 >>"$LOG" 2>&1 &
-    echo "wfb air started on $WLAN ch $CHANNEL"
+    log "wfb air started on $WLAN ch $CHANNEL"
+}
+
+stop_streams() {
+    killall -q wfb_tx wfb_rx serial_udp
+}
+
+start() {
+    start_streams
+    guard </dev/null >/dev/null 2>&1 &
+    echo $! > /var/run/solo-wfb-air.guard
 }
 
 stop() {
-    killall -q wfb_tx wfb_rx serial_udp
+    [ -f /var/run/solo-wfb-air.guard ] && kill "$(cat /var/run/solo-wfb-air.guard)" 2>/dev/null
+    rm -f /var/run/solo-wfb-air.guard
+    stop_streams
     ip addr del 10.1.1.1/32 dev lo 2>/dev/null
 }
 

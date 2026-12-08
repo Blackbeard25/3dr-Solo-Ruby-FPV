@@ -73,7 +73,7 @@ podman run --rm -v "$PWD":/src -w /src/Drone/stock-imx6 docker.io/library/debian
   apt-get install -y -qq gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf make curl git flex bison \
       autoconf automake libtool pkg-config file xz-utils ca-certificates qemu-user-static &&
   ./build-wfb-ng-armhf.sh out &&
-  cd out && qemu-arm-static ./wfb_keygen'
+  cd out && { [ -f gs.key ] || qemu-arm-static ./wfb_keygen; }'
 ```
 
 Check the output:
@@ -84,6 +84,7 @@ You should see `wfb_tx wfb_rx wfb_keygen serial_udp artoo_link VERSION gs.key dr
 
 * `gs.key` goes on the **controller** and `drone.key` on the **drone**. They are a matched pair. If you
   ever rerun `wfb_keygen`, copy both again.
+  Rerunning this build command keeps existing keys; it only creates them if `gs.key` is missing.
 * `*.key` files are in `.gitignore`. Never commit or share them: anyone with them can talk to your drone.
 
 ## 5. Set up SSH for the Solo's old OpenSSH

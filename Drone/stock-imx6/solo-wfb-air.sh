@@ -20,7 +20,7 @@ KEY=${KEY:-/etc/wfb/drone.key}
 MCS=${MCS:-1}
 VIDEO_FEC_K=${VIDEO_FEC_K:-8}
 VIDEO_FEC_N=${VIDEO_FEC_N:-12}
-BIN=${BIN:-/usr/local/bin}
+BIN=${BIN:-$(cd "$(dirname "$0")" && pwd)}   # default: wherever this script is installed
 LOG=${LOG:-/log/wfb-air.log}
 
 # wfb-ng stream ids (radio ports): match wfb-ng master.cfg + our RC stream

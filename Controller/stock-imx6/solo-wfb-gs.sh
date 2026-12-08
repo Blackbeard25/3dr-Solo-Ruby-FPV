@@ -28,7 +28,7 @@ HOSTAPD_CONF=${HOSTAPD_CONF:-/etc/hostapd.conf}
 CHANNEL=${CHANNEL:-6}             # must match the drone
 KEY=${KEY:-/etc/wfb/gs.key}
 MCS=${MCS:-1}
-BIN=${BIN:-/usr/local/bin}
+BIN=${BIN:-$(cd "$(dirname "$0")" && pwd)}   # default: wherever this script is installed
 LOG=${LOG:-/log/wfb-gs.log}
 GCS_BCAST=${GCS_BCAST:-10.1.1.255:14550}
 HDMI_FWD=${HDMI_FWD:-127.0.0.1:5550}   # stock app_streamer input; empty = no HDMI copy

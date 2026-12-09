@@ -28,6 +28,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <getopt.h>
+#include <ifaddrs.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <poll.h>
@@ -698,6 +699,36 @@ static void vehicle_read(void)
     }
 }
 
+/* Our own broadcasts (GCS discovery on 10.1.1.255) are looped back to our own
+ * socket by the kernel. Without this check artoo_link registered itself as a GCS:
+ * telemetry was echoed back up to the vehicle, the stream requests were skipped
+ * ("GCS connected") and the artoo showed the app icon. */
+static int is_own_addr(struct in_addr a)
+{
+    static in_addr_t cache[16];
+    static int n;
+    static double stamp;
+    double t = now_s();
+    int i;
+    if (a.s_addr == htonl(INADDR_LOOPBACK))
+        return 0;                     /* local tools (tests, QGC on the same box) are fine */
+    if (t - stamp > 10.0) {           /* interfaces/addresses can change (hostapd restart) */
+        struct ifaddrs *ifa, *it;
+        n = 0;
+        stamp = t;
+        if (getifaddrs(&ifa) == 0) {
+            for (it = ifa; it && n < 16; it = it->ifa_next)
+                if (it->ifa_addr && it->ifa_addr->sa_family == AF_INET)
+                    cache[n++] = ((struct sockaddr_in *)it->ifa_addr)->sin_addr.s_addr;
+            freeifaddrs(ifa);
+        }
+    }
+    for (i = 0; i < n; i++)
+        if (cache[i] == a.s_addr)
+            return 1;
+    return 0;
+}
+
 static void gcs_udp_read(void)
 {
     uint8_t buf[4096];
@@ -706,6 +737,10 @@ static void gcs_udp_read(void)
     int n, i, slot;
     while ((n = recvfrom(S.gcs_fd, buf, sizeof buf, 0, (struct sockaddr *)&from, &fl)) > 0) {
         double t = now_s();
+        if (from.sin_port == htons(S.gcs_port) && is_own_addr(from.sin_addr)) {
+            fl = sizeof from;
+            continue;                 /* our own looped-back broadcast */
+        }
         S.last_gcs_rx = t;
         slot = -1;
         for (i = 0; i < MAX_PEERS; i++)

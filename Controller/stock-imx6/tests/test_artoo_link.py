@@ -250,5 +250,52 @@ class ArtooLink(unittest.TestCase):
         self.assertTrue(all(struct.unpack_from("<H", f.payload)[0] == 4 for f in reqs))
 
 
+    def test_own_broadcast_is_not_a_gcs(self):
+        """artoo_link must not learn its own looped-back discovery broadcast as a GCS."""
+        import fcntl
+        bcast = None
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        for name in sorted(os.listdir("/sys/class/net")):
+            if name == "lo":
+                continue
+            try:
+                b = fcntl.ioctl(probe.fileno(), 0x8919, struct.pack("256s", name.encode()))  # SIOCGIFBRDADDR
+            except OSError:
+                continue
+            addr = socket.inet_ntoa(b[20:24])
+            if addr != "0.0.0.0":
+                bcast = addr
+                break
+        probe.close()
+        if not bcast:
+            self.skipTest("no interface with a broadcast address")
+        veh_tx = udp()
+        mav_in, gcs_port = free_port(), free_port()
+        proc = subprocess.Popen(
+            [self.exe, "--stm32", "/nonexistent", "--mav-in", str(mav_in),
+             "--mav-out", "127.0.0.1:%d" % veh_tx.getsockname()[1], "--gcs-port", str(gcs_port),
+             "--gcs-bcast", "%s:%d" % (bcast, gcs_port), "--tcp", "0", "--video-in", "0", "--rtsp", "0",
+             "--rc", "127.0.0.1:9", "--shutdown", ""],
+            stderr=subprocess.PIPE)
+        try:
+            ap = Packer(sysid=1, compid=1, version=2)
+            feed = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            frames, rx = [], Parser()
+            for _ in range(20):
+                feed.sendto(ap.heartbeat(), ("127.0.0.1", mav_in))
+                time.sleep(0.1)
+                for d in drain(veh_tx):
+                    frames += rx.feed(d)
+            feed.close()
+        finally:
+            proc.kill()
+            err = proc.communicate()[1].decode(errors="replace")
+            veh_tx.close()
+        self.assertNotIn("gcs peer", err)
+        # nothing from the vehicle is echoed back to it, and streams are requested (no GCS)
+        self.assertFalse([f for f in frames if f.sysid == 1])
+        self.assertTrue([f for f in frames if f.msgid == 66])
+
+
 if __name__ == "__main__":
     unittest.main()

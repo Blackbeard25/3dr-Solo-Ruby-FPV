@@ -326,14 +326,16 @@ static int mav_to_v1(const struct mavframe *f, int sysid, int compid, uint8_t *o
     return 8 + n;
 }
 
-static uint8_t tx_seq;
+/* one MAVLink sequence counter per sysid we send as (255 GCS, 10 and 3 radio):
+ * a shared counter made ground stations count the gaps as lost packets */
+static uint8_t tx_seq[256];
 
 static int mav_pack_v1(uint8_t sysid, uint8_t compid, uint8_t msgid, const uint8_t *payload, int n, uint8_t *out)
 {
     const struct msginfo *mi = msg_lookup(msgid);
     uint8_t ce = mi ? mi->crc_extra : 0;
     uint16_t crc;
-    out[0] = 0xFE; out[1] = n; out[2] = tx_seq++; out[3] = sysid; out[4] = compid; out[5] = msgid;
+    out[0] = 0xFE; out[1] = n; out[2] = tx_seq[sysid]++; out[3] = sysid; out[4] = compid; out[5] = msgid;
     memcpy(out + 6, payload, n);
     crc = x25(&ce, 1, x25(out + 1, 5 + n, 0xFFFF));
     out[6 + n] = crc & 0xFF;

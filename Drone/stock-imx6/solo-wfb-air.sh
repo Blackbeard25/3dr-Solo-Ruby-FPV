@@ -31,6 +31,11 @@ P_RC_UP=149    # 0x95 gs->drone (SoloLink RC packets for pixrc)
 
 # old 3.10 kernel: no PACKET_QDISC_BYPASS -> wfb_tx needs -Q
 # ath9k: no LDPC TX, keep STBC off for broad compatibility
+# FEC for the small streams (RC, MAVLink): k=1, n copies of every packet. wfb-ng's
+# default is n=2; 3 costs almost nothing at these rates and turns e.g. 20 % frame loss
+# into ~1 % packet loss instead of ~4 %. The receiver learns n from the session, so the
+# two ends don't have to match.
+SMALL_FEC_N=${SMALL_FEC_N:-3}
 TXOPTS="-K $KEY -B 20 -G long -S 0 -L 0 -M $MCS -Q"
 
 log() { echo "$(date '+%H:%M:%S') solo-wfb-air: $*" | tee -a "$LOG"; }
@@ -93,7 +98,7 @@ start_streams() {
     ip addr add 10.1.1.1/32 dev lo 2>/dev/null
 
     $BIN/wfb_tx $TXOPTS -p $P_VIDEO -k $VIDEO_FEC_K -n $VIDEO_FEC_N -u 5550 "$WLAN" >>"$LOG" 2>&1 &
-    $BIN/wfb_tx $TXOPTS -p $P_MAV_DN -k 1 -n 2 -u 14562 "$WLAN" >>"$LOG" 2>&1 &
+    $BIN/wfb_tx $TXOPTS -p $P_MAV_DN -k 1 -n $SMALL_FEC_N -u 14562 "$WLAN" >>"$LOG" 2>&1 &
     $BIN/wfb_rx -K "$KEY" -p $P_MAV_UP -c 127.0.0.1 -u 14561 "$WLAN" >>"$LOG" 2>&1 &
     $BIN/wfb_rx -K "$KEY" -p $P_RC_UP -c 127.0.0.1 -u 5005 "$WLAN" >>"$LOG" 2>&1 &
     # Pixhawk TELEM: 921600 8N1 RTS/CTS (sololink.conf telemDev/telemBaud/telemFlow)

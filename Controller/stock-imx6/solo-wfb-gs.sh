@@ -36,6 +36,11 @@ UNITS=${UNITS:-metric}
 LINK_OPTS=${LINK_OPTS:-}          # extra artoo_link options, e.g. --button a.click_release=mode:5
 
 P_VIDEO=0; P_MAV_DN=16; P_MAV_UP=144; P_RC_UP=149
+# FEC for the small streams (RC, MAVLink): k=1, n copies of every packet. wfb-ng's
+# default is n=2; 3 costs almost nothing at these rates and turns e.g. 20 % frame loss
+# into ~1 % packet loss instead of ~4 %. The receiver learns n from the session, so the
+# two ends don't have to match.
+SMALL_FEC_N=${SMALL_FEC_N:-3}
 TXOPTS="-K $KEY -B 20 -G long -S 0 -L 0 -M $MCS -Q"
 
 fix_hostapd_channel() {
@@ -90,8 +95,8 @@ radio_up() {
 
 start() {
     radio_up || { echo "could not create $MON"; exit 1; }
-    $BIN/wfb_tx $TXOPTS -p $P_MAV_UP -k 1 -n 2 -u 14551 "$MON" >>"$LOG" 2>&1 &
-    $BIN/wfb_tx $TXOPTS -p $P_RC_UP -k 1 -n 2 -u 5005 "$MON" >>"$LOG" 2>&1 &
+    $BIN/wfb_tx $TXOPTS -p $P_MAV_UP -k 1 -n $SMALL_FEC_N -u 14551 "$MON" >>"$LOG" 2>&1 &
+    $BIN/wfb_tx $TXOPTS -p $P_RC_UP -k 1 -n $SMALL_FEC_N -u 5005 "$MON" >>"$LOG" 2>&1 &
     # both receivers print link stats (RSSI, FEC, lost) once a second; artoo_link merges
     # them into RADIO_STATUS for the artoo signal bars and the GCS. The MAVLink stream
     # always carries traffic (heartbeats); video only does with a camera on HDMI.

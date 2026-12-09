@@ -6,7 +6,7 @@ Parameter names are from ArduCopter 4.x. Check them against your firmware's para
 
 | Param | Value | Why |
 |---|---|---|
-| `SERIALx_PROTOCOL` | 2 (MAVLink 2) | Port wired to the link: TELEM on stock Solo (`/dev/ttymxc1` side), or the OpenIPC/Ruby air UART |
+| `SERIALx_PROTOCOL` | 2 (MAVLink 2), or 1 | Port wired to the link: TELEM on stock Solo (`SERIAL1`, `/dev/ttymxc1` side), or the OpenIPC/Ruby air UART. The stock Solo ships with 1, which works unchanged: artoo-bridge and `artoo_link` pass v1 and v2 through and down-convert v2 for the artoo screen |
 | `SERIALx_BAUD` | 921 (stock Solo iMX6 path) or 115 | Must match `serial_udp -b` or the air unit |
 | `BRD_SER1_RTSCTS` | 1 on the stock Solo TELEM port | The Solo uses RTS/CTS at 921600 |
 | `SRx_*` stream rates | 2–4 Hz for position/attitude/extra, 1–2 Hz for the rest | Keeps MAVLink inside the link budget. `artoo-bridge` can also request streams (`request_streams_hz`) when no GCS is connected |
